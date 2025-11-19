@@ -56,19 +56,23 @@ async function processNotification({
       ctpClient,
     )
     try {
-      // if payment doesn't exist throw an error in order to retry fetching
-      if (
-        !payment ||
-        !(
-          payment.custom.fields.makePaymentResponse ||
-          payment.custom.fields.createSessionResponse
-        )
-      ) {
-        throwError(merchantReference)
-      }
+        // If payment doesn't exist throw an error in order to retry fetching
+        // For hosted checkout, allow processing even if makePaymentResponse or createSessionResponse are missing
+        const isHostedCheckout = payment && payment.paymentMethodInfo && payment.paymentMethodInfo.method === 'paybylink';
+        if (
+          !payment ||
+          (!isHostedCheckout &&
+            !(
+              payment.custom.fields.makePaymentResponse ||
+              payment.custom.fields.createSessionResponse
+            ))
+        ) {
+          throwError(merchantReference)
+        }
 
-      // if payment has payment response or session response => updatePayment
+      // For hosted checkout, always update payment; for others, only if payment response or session response exists
       if (
+        (isHostedCheckout) ||
         payment.custom.fields.makePaymentResponse ||
         payment.custom.fields.createSessionResponse
       ) {
