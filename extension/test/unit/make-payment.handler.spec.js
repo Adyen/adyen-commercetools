@@ -579,15 +579,17 @@ describe('make-payment::execute', () => {
         makePaymentRequestClone.dateOfBirth,
       )
       expect(
-        makePaymentRequestJson.additionalData.enhancedSchemeData
-          .destinationCountryCode,
+        makePaymentRequestJson.additionalData[
+          'enhancedSchemeData.destinationCountryCode'
+        ],
       ).to.equal(
         makePaymentRequestClone.additionalData.enhancedSchemeData
           .destinationCountryCode,
       )
       expect(
-        makePaymentRequestJson.additionalData.enhancedSchemeData
-          .destinationPostalCode,
+        makePaymentRequestJson.additionalData[
+          'enhancedSchemeData.destinationPostalCode'
+        ],
       ).to.equal(
         makePaymentRequestClone.additionalData.enhancedSchemeData
           .destinationPostalCode,
@@ -687,12 +689,14 @@ describe('make-payment::execute', () => {
         ctpCartWithCustomer.customerEmail,
       )
       expect(
-        makePaymentRequestJson.additionalData.enhancedSchemeData
-          .destinationCountryCode,
+        makePaymentRequestJson.additionalData[
+          'enhancedSchemeData.destinationCountryCode'
+        ],
       ).to.equal(ctpCartWithCustomer.shippingAddress.country)
       expect(
-        makePaymentRequestJson.additionalData.enhancedSchemeData
-          .destinationPostalCode,
+        makePaymentRequestJson.additionalData[
+          'enhancedSchemeData.destinationPostalCode'
+        ],
       ).to.equal(ctpCartWithCustomer.shippingAddress.postalCode)
 
       expect(makePaymentRequestJson.dateOfBirth).to.equal(
@@ -757,12 +761,12 @@ describe('make-payment::execute', () => {
       expect(makePaymentRequestJson).to.not.have.own.property('accountInfo')
       expect(makePaymentRequestJson).to.not.have.own.property('shopperName')
       expect(makePaymentRequestJson).to.not.have.own.property('shopperLocale')
-      expect(
-        makePaymentRequestJson.additionalData.enhancedSchemeData,
-      ).to.not.have.own.property('destinationCountryCode')
-      expect(
-        makePaymentRequestJson.additionalData.enhancedSchemeData,
-      ).to.not.have.own.property('postalCode')
+      expect(makePaymentRequestJson.additionalData).to.not.have.own.property(
+        'enhancedSchemeData.destinationCountryCode',
+      )
+      expect(makePaymentRequestJson.additionalData).to.not.have.own.property(
+        'enhancedSchemeData.postalCode',
+      )
     },
   )
 
