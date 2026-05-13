@@ -77,6 +77,12 @@ function buildUpdateActions(existingExtension, extensionDraft) {
       triggers: extensionDraft.triggers,
     })
 
+  if (existingExtension.timeoutInMs !== extensionDraft.timeoutInMs)
+    actions.push({
+      action: 'setTimeoutInMs',
+      timeoutInMs: extensionDraft.timeoutInMs,
+    })
+
   return actions
 }
 
