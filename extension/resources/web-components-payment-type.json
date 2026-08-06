@@ -258,6 +258,17 @@
       },
       "inputHint": "SingleLine",
       "required": false
+    },
+    {
+      "name": "idempotencyKey",
+      "label": {
+        "en": "idempotencyKey"
+      },
+      "type": {
+        "name": "String"
+      },
+      "inputHint": "SingleLine",
+      "required": false
     }
   ]
 }
