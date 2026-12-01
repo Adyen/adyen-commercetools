@@ -60,7 +60,7 @@
   "overrides": {
     "jsondiffpatch": "0.7.7",
     "js-yaml": "5.5.0",
-    "glob": "14.0.4",
+    "glob": "14.0.6",
     "flatted": "3.4.4",
     "serialize-javascript": "7.1.4",
     "diff": "9.0.0",
