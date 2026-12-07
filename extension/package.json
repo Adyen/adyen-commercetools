@@ -87,6 +87,7 @@
     "picomatch@^2.0.0": "2.3.2",
     "brace-expansion@^5.0.0": "5.0.12",
     "moment": "2.31.0",
+    "cross-spawn": "7.1.2",
     "@commercetools/sync-actions": {
       "jest": "npm:empty-npm-package@1.0.0",
       "esbuild": "npm:empty-npm-package@1.0.0"
