@@ -417,7 +417,7 @@ For some payment methods (e.g. Visa, Mastercard, and SEPA Direct Debits) you'll 
 
 </details>
 
-Notice that on an `Authorised` (successful) result, the integration will automatically add a transaction to the commercetools payment. The transaction will be of type `Authorization`, its' `amount` will match the `amountPlanned` and `interactionId` will be matching the unique Adyen's `pspReference` from `makePaymentResponse`.
+Notice that on an `Authorised` (successful) result, the integration will automatically add a transaction to the commercetools payment. The transaction will be of type `Authorization`, its' `amount` will match the amount that Adyen returned in the response (or `amountPlanned` if the response has no amount) and `interactionId` will be matching the unique Adyen's `pspReference` from `makePaymentResponse`.
 
 > See [Adyen documentation](https://docs.adyen.com/online-payments/build-your-integration/advanced-flow/?platform=Web&integration=Components&version=5.39.1#get-the-payment-outcome) for more information how to present the results.
 
@@ -499,6 +499,20 @@ Pass the generated component data to your merchant server, the data is available
 
 > Refer Adyen's [/payments/details](https://docs.adyen.com/api-explorer/#/PaymentSetupAndVerificationService/payments/details) request to check all possible request payload parameters.
 
+The extension module accepts the result only if it belongs to this payment. It rejects the payment update with the error code `InvalidOperation` and does not record the result when:
+
+- The payment has no successful `makePayment` interface interaction with the same amount and currency as `payment.amountPlanned`. Adyen is not called in this case.
+- The `merchantReference` or `pspReference` in the Adyen response differs from the one of the `makePayment` interface interaction.
+- The Adyen response is `Authorised` and has no `pspReference`.
+
+For some payment methods, for example PayPal, the `makePaymentResponse` has no `pspReference`. In this case the update is also rejected when:
+
+- The `paymentData` in `submitAdditionalPaymentDetailsRequest` was not issued by Adyen for this payment. Adyen is not called in this case. If the request has no `paymentData`, the extension module adds the stored one.
+- The Adyen response has a `pspReference`, but no `merchantReference`.
+- The Adyen response is `Authorised` with another currency, with a lower amount than the `makePayment` request, or without an amount.
+
+> If a cart contains several payments, for example because the shopper cancelled PayPal and started it again, set `submitAdditionalPaymentDetailsRequest` on the payment whose `makePaymentResponse` contains the same `paymentData`.
+
 ### Response
 
 After update, you will receive `submitAdditionalPaymentDetailsResponse` in the returned commercetools payment.
@@ -561,7 +575,7 @@ If the response does not contain an action object, you can present the payment r
 
 </details>
 
-Notice that a transaction added to the commercetools payment. The transaction is of type `Authorization` and has `amount` taken from `amountPlanned`. `interactionId` is matching the `submitAdditionalPaymentDetailsResponse`.
+Notice that a transaction added to the commercetools payment. The transaction is of type `Authorization` and has `amount` taken from the Adyen response, or from `amountPlanned` if the response has no amount. The authorised amount can be lower than `amountPlanned`, so compare the two before you fulfil the order. `interactionId` is matching the `submitAdditionalPaymentDetailsResponse`.
 
 #### Action Response
 

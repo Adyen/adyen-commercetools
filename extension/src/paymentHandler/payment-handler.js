@@ -44,6 +44,11 @@ async function handlePayment(paymentObject, authToken) {
   const handlerResponses = await Promise.all(
     handlers.map((handler) => handler.execute(paymentObject)),
   )
+  const handlerErrors = handlerResponses.flatMap(
+    (result) => result.errors ?? [],
+  )
+  if (handlerErrors.length > 0) return { errors: handlerErrors }
+
   const handlerResponse = {
     actions: handlerResponses.flatMap((result) => result.actions),
   }

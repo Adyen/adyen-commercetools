@@ -30,4 +30,9 @@ export default {
     'amountUpdatesRequest does not contain valid JSON.',
   AMOUNT_UPDATES_REQUEST_MISSING_PSP_REFERENCE:
     'Required "paymentPspReference" field is missing in amountUpdatesRequest.',
+  SUBMIT_DETAILS_WITHOUT_MATCHING_MAKE_PAYMENT:
+    'submitAdditionalPaymentDetailsRequest requires a makePayment interface interaction ' +
+    'with the same amount as the amountPlanned field.',
+  SUBMIT_DETAILS_RESPONSE_OF_ANOTHER_PAYMENT:
+    'The result of submitAdditionalPaymentDetailsRequest does not belong to this payment.',
 }
