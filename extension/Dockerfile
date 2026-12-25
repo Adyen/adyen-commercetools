@@ -2,6 +2,9 @@
 FROM node:26-alpine@sha256:454d0b047f8c94058fee4e5c4c05c6ff84eb61989321c334cbb6f343f295a9eb
 LABEL org.opencontainers.image.authors="Professional Services <ps-dev@commercetools.com>"
 
+# The base image does not contain the fixed busybox packages yet (CVE-2026-124747).
+RUN apk upgrade --no-cache busybox busybox-binsh ssl_client
+
 WORKDIR /app
 
 COPY . /app
