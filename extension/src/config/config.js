@@ -13,7 +13,6 @@ function getModuleConfig() {
     // If used for development purposes and for setup-resources command
     apiExtensionBaseUrl:
       process.env.CONNECT_SERVICE_URL ?? config.apiExtensionBaseUrl,
-    basicAuth: config.basicAuth || false,
     keepAliveTimeout: !Number.isNaN(config.keepAliveTimeout)
       ? parseFloat(config.keepAliveTimeout, 10)
       : undefined,
@@ -41,8 +40,10 @@ function _getValueOfBooleanFlag(value, defaultValue) {
 }
 
 function _validateAuthenticationConfig(ctpConfig) {
-  if (getModuleConfig().basicAuth === true && !ctpConfig.authentication) {
-    return 'Basic authentication is enabled but authentication setting is missing.'
+  // The setup command generates the missing credentials
+  const isSetup = process.argv[3] === 'setupExtensionResources'
+  if (!ctpConfig.authentication && !isSetup) {
+    return 'The authentication setting is missing. Run "npm run setup-resources" to generate the credentials.'
   }
 
   if (ctpConfig.authentication) {
@@ -82,6 +83,10 @@ function getCtpConfig(ctpProjectKey) {
     }
   }
   return result
+}
+
+function setAuthentication(ctpProjectKey, authentication) {
+  config.commercetools[ctpProjectKey].authentication = authentication
 }
 
 function getAdyenConfig(adyenMerchantAccount) {
@@ -157,6 +162,7 @@ loadAndValidateConfig()
 export default {
   getModuleConfig,
   getCtpConfig,
+  setAuthentication,
   getAdyenConfig,
   getAllCtpProjectKeys,
   getAllAdyenMerchantAccounts,

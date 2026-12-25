@@ -39,7 +39,10 @@ describe('Payment controller', () => {
 
       sinon.stub(utils, 'collectRequestData').callsFake(collectRequestData)
       sinon.stub(utils, 'sendResponse').callsFake(sendResponse)
-      const mockRequest = { method: 'POST' }
+      const mockRequest = {
+        method: 'POST',
+        headers: { authorization: 'Basic dXNlcjpwYXNz' },
+      }
       const responseMock = {
         writeHead: () => {},
         end: () => {},

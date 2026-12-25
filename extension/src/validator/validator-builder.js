@@ -5,6 +5,7 @@ import {
 } from '../paymentHandler/payment-utils.js'
 import errorMessages from './error-messages.js'
 import c from '../config/constants.js'
+import config from '../config/config.js'
 import {
   getStoredCredential,
   hasValidAuthorizationHeader,
@@ -25,13 +26,21 @@ function withPayment(paymentObject) {
       return this
     },
     validateAuthorizationHeader(authToken) {
-      const ctpProjectKey = paymentObject.custom.fields.commercetoolsProjectKey
-      const storedCredential = getStoredCredential(ctpProjectKey)
-      if (!storedCredential)
+      // A payment without custom fields names no project, so the credentials of any project are valid
+      const ctpProjectKeys = paymentObject.custom
+        ? [paymentObject.custom.fields.commercetoolsProjectKey]
+        : config.getAllCtpProjectKeys()
+      const storedCredentials = ctpProjectKeys
+        .map(getStoredCredential)
+        .filter(Boolean)
+      if (storedCredentials.length === 0)
         errors.missingCredentials = errorMessages.MISSING_CREDENTIAL
-      else if (!hasValidAuthorizationHeader(storedCredential, authToken)) {
+      else if (
+        !storedCredentials.some((storedCredential) =>
+          hasValidAuthorizationHeader(storedCredential, authToken),
+        )
+      )
         errors.unauthorizedRequest = errorMessages.UNAUTHORIZED_REQUEST
-      }
       return this
     },
     validateRequestFields() {

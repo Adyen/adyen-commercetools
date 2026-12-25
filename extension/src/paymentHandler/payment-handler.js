@@ -16,11 +16,10 @@ import {
   getCancelAuthorizationTransactionInit,
   listRefundTransactionsInit,
 } from './payment-utils.js'
-import { isBasicAuthEnabled } from '../validator/authentication.js'
 import errorMessages from '../validator/error-messages.js'
 
 async function handlePayment(paymentObject, authToken) {
-  if (isBasicAuthEnabled() && !authToken) {
+  if (!authToken) {
     return {
       errors: [
         {
@@ -44,6 +43,11 @@ async function handlePayment(paymentObject, authToken) {
   const handlerResponses = await Promise.all(
     handlers.map((handler) => handler.execute(paymentObject)),
   )
+  const handlerErrors = handlerResponses.flatMap(
+    (result) => result.errors ?? [],
+  )
+  if (handlerErrors.length > 0) return { errors: handlerErrors }
+
   const handlerResponse = {
     actions: handlerResponses.flatMap((result) => result.actions),
   }
@@ -128,28 +132,19 @@ function _getPaymentHandlers(paymentObject) {
 
 function _validatePaymentRequest(paymentObject, authToken) {
   const paymentValidator = withPayment(paymentObject)
-  if (!isBasicAuthEnabled()) {
-    paymentValidator
-      .validateMetadataFields()
-      .validateRequestFields()
-      .validateReference()
-      .validateAmountPlanned()
-      .validatePaymentPspReference()
-    if (paymentValidator.hasErrors()) return paymentValidator.getErrors()
-  } else {
-    paymentValidator.validateMetadataFields()
-    if (paymentValidator.hasErrors()) return paymentValidator.getErrors()
+  paymentValidator.validateMetadataFields()
+  if (paymentValidator.hasErrors()) return paymentValidator.getErrors()
 
-    paymentValidator.validateAuthorizationHeader(authToken)
-    if (paymentValidator.hasErrors()) return paymentValidator.getErrors()
+  paymentValidator.validateAuthorizationHeader(authToken)
+  if (paymentValidator.hasErrors()) return paymentValidator.getErrors()
 
-    paymentValidator
-      .validateRequestFields()
-      .validateReference()
-      .validateAmountPlanned()
+  paymentValidator
+    .validateRequestFields()
+    .validateReference()
+    .validateAmountPlanned()
+    .validatePaymentPspReference()
+  if (paymentValidator.hasErrors()) return paymentValidator.getErrors()
 
-    if (paymentValidator.hasErrors()) return paymentValidator.getErrors()
-  }
   return null
 }
 

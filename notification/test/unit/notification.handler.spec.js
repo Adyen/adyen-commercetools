@@ -20,6 +20,19 @@ const { cloneDeep } = lodash
 const sandbox = sinon.createSandbox()
 chai.use(chaiAsPromised)
 
+const BASIC_AUTH = {
+  scheme: 'basic',
+  username: 'webhook-user',
+  password: 'webhook-pass',
+}
+const AUTHENTICATED_REQUEST = {
+  enableHmacSignature: false,
+  enableBasicAuth: true,
+  authorizationHeader: `Basic ${Buffer.from(
+    `${BASIC_AUTH.username}:${BASIC_AUTH.password}`,
+  ).toString('base64')}`,
+}
+
 describe('notification module', () => {
   let paymentMock
   let notification
@@ -38,6 +51,8 @@ describe('notification module', () => {
     notificationsMock = notification.notificationItems
     overrideAdyenConfig({
       enableHmacSignature: false,
+      enableBasicAuth: true,
+      authentication: BASIC_AUTH,
     })
   })
 
@@ -101,7 +116,7 @@ describe('notification module', () => {
     // process
     await notificationHandler.processNotification({
       notification: notifications[0],
-      enableHmacSignature: false,
+      ...AUTHENTICATED_REQUEST,
       ctpProjectConfig: config,
       logger: getLogger(),
     })
@@ -206,7 +221,7 @@ describe('notification module', () => {
     // process
     await notificationHandler.processNotification({
       notification: notifications[0],
-      enableHmacSignature: false,
+      ...AUTHENTICATED_REQUEST,
       ctpProjectConfig: config,
       logger: getLogger(),
     })
@@ -311,7 +326,7 @@ describe('notification module', () => {
     // process
     await notificationHandler.processNotification({
       notification: notifications[0],
-      enableHmacSignature: false,
+      ...AUTHENTICATED_REQUEST,
       ctpProjectConfig: config,
       logger: getLogger(),
     })
@@ -408,7 +423,7 @@ describe('notification module', () => {
     // process
     await notificationHandler.processNotification({
       notification: notifications[0],
-      enableHmacSignature: false,
+      ...AUTHENTICATED_REQUEST,
       ctpProjectConfig: config,
       logger: getLogger(),
     })
@@ -490,7 +505,7 @@ describe('notification module', () => {
     // process
     await notificationHandler.processNotification({
       notification: notifications[0],
-      enableHmacSignature: false,
+      ...AUTHENTICATED_REQUEST,
       ctpProjectConfig: config,
       logger: getLogger(),
     })
@@ -569,7 +584,7 @@ describe('notification module', () => {
     // process
     await notificationHandler.processNotification({
       notification: notifications[0],
-      enableHmacSignature: false,
+      ...AUTHENTICATED_REQUEST,
       ctpProjectConfig: config,
       logger: getLogger(),
     })
@@ -621,7 +636,7 @@ describe('notification module', () => {
     // process
     await notificationHandler.processNotification({
       notification: notifications[0],
-      enableHmacSignature: false,
+      ...AUTHENTICATED_REQUEST,
       ctpProjectConfig: config,
       logger: getLogger(),
     })
@@ -696,7 +711,7 @@ describe('notification module', () => {
     // process
     await notificationHandler.processNotification({
       notification: notifications[0],
-      enableHmacSignature: false,
+      ...AUTHENTICATED_REQUEST,
       ctpProjectConfig: config,
       logger: getLogger(),
     })
@@ -758,7 +773,7 @@ describe('notification module', () => {
     // process
     await notificationHandler.processNotification({
       notification: notifications[0],
-      enableHmacSignature: false,
+      ...AUTHENTICATED_REQUEST,
       ctpProjectConfig: config,
       logger: getLogger(),
     })
@@ -859,7 +874,7 @@ describe('notification module', () => {
     // process
     await notificationHandler.processNotification({
       notification: notifications[0],
-      enableHmacSignature: false,
+      ...AUTHENTICATED_REQUEST,
       ctpProjectConfig: config,
       logger: getLogger(),
     })
@@ -960,7 +975,7 @@ describe('notification module', () => {
     // process
     await notificationHandler.processNotification({
       notification: notifications[0],
-      enableHmacSignature: false,
+      ...AUTHENTICATED_REQUEST,
       ctpProjectConfig: config,
       logger: getLogger(),
     })
@@ -1071,7 +1086,7 @@ describe('notification module', () => {
     // process
     await notificationHandler.processNotification({
       notification: notifications[0],
-      enableHmacSignature: false,
+      ...AUTHENTICATED_REQUEST,
       ctpProjectConfig: config,
       logger: getLogger(),
     })
@@ -1148,7 +1163,7 @@ describe('notification module', () => {
     try {
       await notificationHandler.processNotification({
         notification: notificationsMock[0],
-        enableHmacSignature: false,
+        ...AUTHENTICATED_REQUEST,
         ctpProjectConfig: config,
         logger: getLogger(),
       })
@@ -1217,7 +1232,7 @@ describe('notification module', () => {
       // process
       await notificationHandler.processNotification({
         notification: notifications[0],
-        enableHmacSignature: false,
+        ...AUTHENTICATED_REQUEST,
         ctpProjectConfig: config,
         logger: getLogger(),
       })
@@ -1286,7 +1301,7 @@ describe('notification module', () => {
       // process
       await notificationHandler.processNotification({
         notification: notifications[0],
-        enableHmacSignature: false,
+        ...AUTHENTICATED_REQUEST,
         ctpProjectConfig: config,
         logger: getLogger(),
       })
@@ -1348,7 +1363,7 @@ describe('notification module', () => {
     try {
       await notificationHandler.processNotification({
         notification: notifications[0],
-        enableHmacSignature: false,
+        ...AUTHENTICATED_REQUEST,
         ctpProjectConfig: config,
         logger: getLogger(),
       })
@@ -1537,6 +1552,129 @@ describe('notification module', () => {
       })
 
       expect(ctpClientUpdateSpy.called).to.be.false
+    })
+  })
+
+  describe('standard webhook basic auth (HMAC disabled, for example on Connect)', () => {
+    const BASIC_AUTH = {
+      scheme: 'basic',
+      username: 'webhook-user',
+      password: 'webhook-pass',
+    }
+    const validAuthorizationHeader = `Basic ${Buffer.from(
+      `${BASIC_AUTH.username}:${BASIC_AUTH.password}`,
+    ).toString('base64')}`
+
+    function createStandardNotification() {
+      return {
+        NotificationRequestItem: {
+          amount: {
+            currency: 'EUR',
+            value: 10100,
+          },
+          additionalData: {
+            'metadata.ctProjectKey': commercetoolsProjectKey,
+          },
+          eventCode: 'AUTHORISATION',
+          eventDate: '2019-01-30T18:16:22+01:00',
+          merchantAccountCode: 'YOUR_MERCHANT_ACCOUNT',
+          merchantReference: '8313842560770001',
+          paymentMethod: 'ideal',
+          pspReference: 'test_AUTH_1',
+          success: 'true',
+        },
+      }
+    }
+
+    function mockCtpClientWithPayment() {
+      const payment = cloneDeep(paymentMock)
+      const ctpClient = ctpClientMock.get(ctpConfig)
+      sandbox.stub(ctpClient, 'fetchByKeys').callsFake(() => ({
+        body: { results: [payment] },
+      }))
+      const ctpClientUpdateSpy = sandbox.spy(ctpClient, 'update')
+      ctp.get = () => ctpClient
+      return ctpClientUpdateSpy
+    }
+
+    let getAdyenConfigBeforeStandardTests
+    beforeEach(() => {
+      getAdyenConfigBeforeStandardTests = config.getAdyenConfig
+      config.getAdyenConfig = () => ({
+        enableHmacSignature: false,
+        enableBasicAuth: true,
+        authentication: BASIC_AUTH,
+      })
+    })
+
+    afterEach(() => {
+      config.getAdyenConfig = getAdyenConfigBeforeStandardTests
+    })
+
+    it('given invalid basic auth credentials, it should throw a 401 error and not update the payment', async () => {
+      const ctpClientUpdateSpy = mockCtpClientWithPayment()
+      const wrongHeader = `Basic ${Buffer.from('wrong:credentials').toString(
+        'base64',
+      )}`
+
+      await expect(
+        notificationHandler.processNotification({
+          notification: createStandardNotification(),
+          enableHmacSignature: false,
+          enableBasicAuth: true,
+          authorizationHeader: wrongHeader,
+          ctpProjectConfig: config,
+          logger: getLogger(),
+        }),
+      ).to.eventually.be.rejected.and.have.property('statusCode', 401)
+      expect(ctpClientUpdateSpy.called).to.be.false
+    })
+
+    it('given a missing Authorization header, it should throw a 401 error and not update the payment', async () => {
+      const ctpClientUpdateSpy = mockCtpClientWithPayment()
+
+      await expect(
+        notificationHandler.processNotification({
+          notification: createStandardNotification(),
+          enableHmacSignature: false,
+          enableBasicAuth: true,
+          authorizationHeader: undefined,
+          ctpProjectConfig: config,
+          logger: getLogger(),
+        }),
+      ).to.eventually.be.rejected.and.have.property('statusCode', 401)
+      expect(ctpClientUpdateSpy.called).to.be.false
+    })
+
+    it('given HMAC and basic auth are both disabled, it should throw a 401 error', async () => {
+      const ctpClientUpdateSpy = mockCtpClientWithPayment()
+
+      await expect(
+        notificationHandler.processNotification({
+          notification: createStandardNotification(),
+          enableHmacSignature: false,
+          enableBasicAuth: false,
+          authorizationHeader: undefined,
+          ctpProjectConfig: config,
+          logger: getLogger(),
+        }),
+      ).to.eventually.be.rejected.and.have.property('statusCode', 401)
+      expect(ctpClientUpdateSpy.called).to.be.false
+    })
+
+    it('given valid basic auth credentials, it should update the payment', async () => {
+      const ctpClientUpdateSpy = mockCtpClientWithPayment()
+
+      await notificationHandler.processNotification({
+        notification: createStandardNotification(),
+        enableHmacSignature: false,
+        enableBasicAuth: true,
+        authorizationHeader: validAuthorizationHeader,
+        ctpProjectConfig: config,
+        logger: getLogger(),
+      })
+
+      expect(ctpClientUpdateSpy.calledOnce).to.be.true
     })
   })
 })

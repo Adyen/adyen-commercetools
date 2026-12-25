@@ -2,6 +2,7 @@ import { expect } from 'chai'
 import ctpClientBuilder from '../../src/ctp.js'
 import config from '../../src/config/config.js'
 import { ensureResources } from '../../src/config/init/ensure-resources.js'
+import { generateBasicAuthorizationHeaderValue } from '../../src/validator/authentication.js'
 import utils from '../../src/utils.js'
 
 describe('::ensure-resources::', () => {
@@ -26,14 +27,30 @@ describe('::ensure-resources::', () => {
       apiExtensionTemplate.key,
     )
 
+    // Without the header the API extension would lose its credentials, and the extension
+    // module would reject the requests of all following tests
+    const authHeaderValue = generateBasicAuthorizationHeaderValue(
+      commercetoolsProjectKey,
+    )
+
     // create resources
-    await ensureResources(ctpClient, commercetoolsProjectKey, url)
+    await ensureResources(
+      ctpClient,
+      commercetoolsProjectKey,
+      url,
+      authHeaderValue,
+    )
 
     // update some fields to ensure sync is working as expected
     await updateTypes()
 
     // sync
-    await ensureResources(ctpClient, commercetoolsProjectKey, url)
+    await ensureResources(
+      ctpClient,
+      commercetoolsProjectKey,
+      url,
+      authHeaderValue,
+    )
 
     // ensure sync is working as expected
     await ensureSynced()

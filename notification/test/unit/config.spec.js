@@ -55,7 +55,7 @@ describe('::config::', () => {
         },
         adyen: {
           adyenMerchantAccount1: {
-            enableHmacSignature: 'false',
+            secretHmacKey: 'secretHmacKey',
           },
         },
         logLevel: 'DEBUG',
@@ -81,7 +81,7 @@ describe('::config::', () => {
         },
         adyen: {
           adyenMerchantAccount1: {
-            enableHmacSignature: 'false',
+            secretHmacKey: 'secretHmacKey',
           },
         },
         logLevel: 'DEBUG',
@@ -107,7 +107,7 @@ describe('::config::', () => {
         },
         adyen: {
           adyenMerchantAccount1: {
-            enableHmacSignature: 'false',
+            secretHmacKey: 'secretHmacKey',
           },
         },
         logLevel: 'DEBUG',
@@ -133,7 +133,7 @@ describe('::config::', () => {
         },
         adyen: {
           adyenMerchantAccount1: {
-            enableHmacSignature: 'false',
+            secretHmacKey: 'secretHmacKey',
           },
         },
         logLevel: 'DEBUG',
@@ -183,7 +183,7 @@ describe('::config::', () => {
           },
           adyen: {
             adyenMerchantAccount1: {
-              enableHmacSignature: 'false',
+              secretHmacKey: 'secretHmacKey',
             },
           },
           logLevel: 'DEBUG',
@@ -204,8 +204,8 @@ describe('::config::', () => {
         expect(
           loadedConfig.default.getAdyenConfig('adyenMerchantAccount1'),
         ).to.deep.equal({
-          enableHmacSignature: false,
-          secretHmacKey: undefined,
+          enableHmacSignature: true,
+          secretHmacKey: 'secretHmacKey',
           notificationBaseUrl: undefined,
           apiKey: undefined,
           enableBasicAuth: false,
@@ -226,6 +226,54 @@ describe('::config::', () => {
       }
     },
   )
+
+  describe('notification authenticity', () => {
+    async function loadConfig(adyenMerchantConfig) {
+      process.env.ADYEN_INTEGRATION_CONFIG = JSON.stringify({
+        commercetools: {
+          ctpProjectKey1: {
+            clientId: 'clientId',
+            clientSecret: 'clientSecret',
+          },
+        },
+        adyen: { adyenMerchantAccount1: adyenMerchantConfig },
+      })
+      return reloadModule('../../src/config/config.js')
+    }
+
+    for (const disabled of [false, 'false']) {
+      const type = typeof disabled
+
+      it(`when HMAC is disabled with a ${type} and basic auth is disabled, it should throw an error`, async () => {
+        let error
+        try {
+          await loadConfig({ enableHmacSignature: disabled })
+        } catch (e) {
+          error = e
+        }
+        expect(error?.message).to.contain(
+          '[adyenMerchantAccount1]: Notifications can not be verified',
+        )
+      })
+
+      it(`when HMAC is disabled with a ${type} and basic auth is enabled, it should load the config`, async () => {
+        const config = await loadConfig({
+          enableHmacSignature: disabled,
+          enableBasicAuth: true,
+          ctpProjectKey: 'ctpProjectKey1',
+          authentication: {
+            scheme: 'basic',
+            username: 'user',
+            password: 'pass',
+          },
+        })
+        expect(
+          config.default.getAdyenConfig('adyenMerchantAccount1')
+            .enableHmacSignature,
+        ).to.equal(false)
+      })
+    }
+  })
 
   describe('basic authentication (generic pending webhook)', () => {
     function buildConfig(adyenMerchantConfig) {
@@ -341,7 +389,10 @@ describe('::config::', () => {
     })
 
     it('when enableBasicAuth is not set, it should default to false without optional attributes', async () => {
-      process.env.ADYEN_INTEGRATION_CONFIG = buildConfig({})
+      process.env.ADYEN_INTEGRATION_CONFIG = buildConfig({
+        enableHmacSignature: 'true',
+        secretHmacKey: 'secretHmacKey',
+      })
       const config = await reloadModule('../../src/config/config.js')
       const adyenConfig = config.default.getAdyenConfig('adyenMerchantAccount1')
       expect(adyenConfig.enableBasicAuth).to.equal(false)

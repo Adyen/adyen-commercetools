@@ -198,11 +198,21 @@ async function ensureAdyenWebhooksForAllProjects() {
     const adyenConfig = config.getAdyenConfig(adyenMerchantId)
 
     if (adyenConfig.notificationBaseUrl) {
+      // When basic auth is enabled the standard webhook is also protected with it, so that
+      // Adyen sends basic auth on standard notifications. This is the only authenticity
+      // control available where HMAC is not supported, for example on commercetools Connect.
+      const standardWebhook = adyenConfig.enableBasicAuth
+        ? {
+            ...STANDARD_WEBHOOK,
+            username: adyenConfig.authentication.username,
+            password: adyenConfig.authentication.password,
+          }
+        : STANDARD_WEBHOOK
       const webhookId = await ensureAdyenWebhook(
         adyenConfig.apiKey,
         adyenConfig.notificationBaseUrl,
         adyenMerchantId,
-        STANDARD_WEBHOOK,
+        standardWebhook,
       )
       if (adyenConfig.enableHmacSignature && !adyenConfig.secretHmacKey) {
         const hmacKey = await ensureAdyenHmac(

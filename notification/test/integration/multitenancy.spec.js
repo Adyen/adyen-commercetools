@@ -6,6 +6,7 @@ import {
   getNotificationURL,
   ensurePayment,
   createNotificationPayload,
+  createBasicAuthHeader,
 } from '../test-utils.js'
 
 describe('::multitenancy::', () => {
@@ -32,6 +33,21 @@ describe('::multitenancy::', () => {
     )
     notificationURL = getNotificationURL()
   })
+
+  // With HMAC disabled the notification module verifies the credentials that Adyen would send
+  function createRequestHeaders(merchantAccount) {
+    const { enableBasicAuth, authentication } =
+      config.getAdyenConfig(merchantAccount)
+    return {
+      'Content-Type': 'application/json',
+      ...(enableBasicAuth && {
+        Authorization: createBasicAuthHeader(
+          authentication.username,
+          authentication.password,
+        ),
+      }),
+    }
+  }
 
   it('should process payment correctly when notifications are from different projects', async () => {
     const merchantReference1 = `notificationPayment1-${new Date().getTime()}`
@@ -73,12 +89,12 @@ describe('::multitenancy::', () => {
       fetch(notificationURL, {
         method: 'post',
         body: JSON.stringify(notificationPayload1),
-        headers: { 'Content-Type': 'application/json' },
+        headers: createRequestHeaders(adyenMerchantAccount1),
       }),
       fetch(notificationURL, {
         method: 'post',
         body: JSON.stringify(notificationPayload2),
-        headers: { 'Content-Type': 'application/json' },
+        headers: createRequestHeaders(adyenMerchantAccount2),
       }),
     ])
 

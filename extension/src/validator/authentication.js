@@ -1,7 +1,16 @@
+import { timingSafeEqual } from 'crypto'
 import config from '../config/config.js'
 
 function getStoredCredential(ctpProjectKey) {
-  const ctpConfig = config.getCtpConfig(ctpProjectKey)
+  let ctpConfig
+  try {
+    ctpConfig = config.getCtpConfig(ctpProjectKey)
+  } catch {
+    // The project key is not configured, so there is no credential to compare against.
+    // Returning null (instead of throwing) lets the caller treat it as "no credential"
+    // and surface the normal validation error rather than an unexpected internal error.
+    return null
+  }
   let storedCredential = null
   if (ctpConfig.authentication) {
     storedCredential = {
@@ -21,22 +30,32 @@ function hasValidAuthorizationHeader(storedCredential, authTokenString) {
   // create a buffer and tell it the data coming in is base64
   const decodedAuthToken = Buffer.from(encodedAuthToken[1], 'base64').toString()
 
-  const credentialString = decodedAuthToken.split(':')
-  const username = credentialString[0]
-  const password = credentialString[1]
+  // Only the first colon separates the username, the password can contain further colons
+  const [username, ...passwordParts] = decodedAuthToken.split(':')
+  const password = passwordParts.join(':')
 
+  // Constant-time comparison so the endpoint does not leak the configured credentials
+  // through response timing.
   return (
-    storedCredential.username === username &&
-    storedCredential.password === password
+    _safeEquals(storedCredential.username, username) &&
+    _safeEquals(storedCredential.password, password)
   )
 }
 
-function isBasicAuthEnabled() {
-  return config.getModuleConfig().basicAuth
+function _safeEquals(expected, actual) {
+  const expectedBuffer = Buffer.from(String(expected), 'utf8')
+  const actualBuffer = Buffer.from(String(actual), 'utf8')
+  if (expectedBuffer.length !== actualBuffer.length) return false
+  return timingSafeEqual(expectedBuffer, actualBuffer)
 }
 
 function getAuthorizationRequestHeader(request) {
-  return request?.headers?.['authorization']
+  // AWS Lambda events can keep the original case of the header names
+  const headers = request?.headers ?? {}
+  const name = Object.keys(headers).find(
+    (key) => key.toLowerCase() === 'authorization',
+  )
+  return headers[name]
 }
 
 function generateBasicAuthorizationHeaderValue(ctpProjectKey) {
@@ -58,6 +77,5 @@ export {
   hasValidAuthorizationHeader,
   getAuthorizationRequestHeader,
   generateBasicAuthorizationHeaderValue,
-  isBasicAuthEnabled,
   getStoredCredential,
 }

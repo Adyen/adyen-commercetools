@@ -72,8 +72,8 @@ Order/cart modifications should be part of the front end/merchant server busines
 ### Are there any recommendations for securing the integration services as those need to be publicly exposed?
 
 - For production setups we strongly recommend to use HTTPS instead of HTTP.
-- To protect your public extension service from unauthorised calls, we recommend to [activate basic auth authentication](../extension/docs/HowToRun.md#commercetools) on the API extension.
-- To protect your notification service from unauthorised calls, we strongly recommend that you activate Hash-based message authentication code [HMAC signatures](../notification/docs/IntegrationGuide.md#step-1-set-up-notification-webhook-and-generate-hmac-signature) during the Adyen notification setup.
+- The extension service requires [basic authentication](../extension/docs/HowToRun.md#authentication) and does not start without credentials.
+- The notification service does not start if both HMAC signatures and basic authentication are disabled. To protect it from unauthorised calls, we strongly recommend that you activate Hash-based message authentication code [HMAC signatures](../notification/docs/IntegrationGuide.md#step-1-set-up-notification-webhook-and-generate-hmac-signature) during the Adyen notification setup.
 
 ### What are the best practices in regards to commercetools payment object lifecycle?
 

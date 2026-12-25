@@ -6,12 +6,14 @@ import config from '../../src/config/config.js'
 import c from '../../src/config/constants.js'
 import errorMessage from '../../src/validator/error-messages.js'
 import utils from '../../src/utils.js'
+import { generateBasicAuthorizationHeaderValue } from '../../src/validator/authentication.js'
 
 describe('payment-handler::execute', () => {
   let ctpPayment
 
   const adyenMerchantAccount = config.getAllAdyenMerchantAccounts()[0]
   const ctpProjectKey = config.getAllCtpProjectKeys()[0]
+  const authToken = generateBasicAuthorizationHeaderValue(ctpProjectKey)
 
   before(async () => {
     ctpPayment = await utils.readAndParseJsonFile(
@@ -29,7 +31,10 @@ describe('payment-handler::execute', () => {
     async () => {
       const ctpPaymentClone = _.cloneDeep(ctpPayment)
 
-      const response = await paymentHandler.handlePayment(ctpPaymentClone)
+      const response = await paymentHandler.handlePayment(
+        ctpPaymentClone,
+        authToken,
+      )
 
       expect(response.errors).to.have.lengthOf(2)
       expect(response.errors[0].message).to.equal(
@@ -40,6 +45,44 @@ describe('payment-handler::execute', () => {
       )
     },
   )
+
+  it('when a payment has no custom fields, then it should authenticate the request and return no actions', async () => {
+    const ctpPaymentClone = _.cloneDeep(ctpPayment)
+    delete ctpPaymentClone.custom
+    ctpPaymentClone.transactions = []
+
+    const authenticated = await paymentHandler.handlePayment(
+      ctpPaymentClone,
+      authToken,
+    )
+    const wrongCredentials = await paymentHandler.handlePayment(
+      ctpPaymentClone,
+      'Basic d3Jvbmc6Y3JlZGVudGlhbHM=',
+    )
+
+    expect(authenticated.actions).to.deep.equal([])
+    expect(wrongCredentials.errors[0].message).to.equal(
+      errorMessage.UNAUTHORIZED_REQUEST,
+    )
+  })
+
+  it('when amountUpdatesRequest has no paymentPspReference, then it should return an error', async () => {
+    const ctpPaymentClone = _.cloneDeep(ctpPayment)
+    ctpPaymentClone.custom.fields = {
+      adyenMerchantAccount,
+      commercetoolsProjectKey: ctpProjectKey,
+      amountUpdatesRequest: '{}',
+    }
+
+    const response = await paymentHandler.handlePayment(
+      ctpPaymentClone,
+      authToken,
+    )
+
+    expect(response.errors[0].message).to.equal(
+      errorMessage.AMOUNT_UPDATES_REQUEST_MISSING_PSP_REFERENCE,
+    )
+  })
 
   describe('amountPlanned', () => {
     it(
@@ -60,7 +103,10 @@ describe('payment-handler::execute', () => {
           adyenMerchantAccount
         ctpPaymentClone.custom.fields.commercetoolsProjectKey = ctpProjectKey
 
-        const response = await paymentHandler.handlePayment(ctpPaymentClone)
+        const response = await paymentHandler.handlePayment(
+          ctpPaymentClone,
+          authToken,
+        )
 
         expect(response.errors).to.have.lengthOf.above(0)
         expect(response.errors[0].message).to.equal(
@@ -81,7 +127,10 @@ describe('payment-handler::execute', () => {
           adyenMerchantAccount
         ctpPaymentClone.custom.fields.commercetoolsProjectKey = ctpProjectKey
 
-        const response = await paymentHandler.handlePayment(ctpPaymentClone)
+        const response = await paymentHandler.handlePayment(
+          ctpPaymentClone,
+          authToken,
+        )
 
         expect(response.actions).to.deep.equal([])
       },
@@ -116,7 +165,10 @@ describe('payment-handler::execute', () => {
       ctpPaymentClone.custom.fields.adyenMerchantAccount = adyenMerchantAccount
       ctpPaymentClone.custom.fields.commercetoolsProjectKey = ctpProjectKey
 
-      const response = await paymentHandler.handlePayment(ctpPaymentClone)
+      const response = await paymentHandler.handlePayment(
+        ctpPaymentClone,
+        authToken,
+      )
 
       expect(response.errors[0].message).to.equal(
         errorMessage.CREATE_SESSION_AMOUNT_PLANNED_NOT_SAME,

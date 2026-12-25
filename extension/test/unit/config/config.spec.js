@@ -71,6 +71,11 @@ describe('::config::', () => {
         ctpProjectKey1: {
           clientId: 'clientId',
           clientSecret: 'clientSecret',
+          authentication: {
+            scheme: 'basic',
+            username: 'username',
+            password: 'password',
+          },
         },
       },
       adyen: {
@@ -93,6 +98,11 @@ describe('::config::', () => {
       clientId: 'clientId',
       clientSecret: 'clientSecret',
       projectKey: 'ctpProjectKey1',
+      authentication: {
+        scheme: 'basic',
+        username: 'username',
+        password: 'password',
+      },
     })
     expect(config.default.getAdyenConfig('adyenMerchantAccount1')).to.eql({
       apiBaseUrl: 'https://checkout-test.adyen.com/v71',
@@ -133,6 +143,11 @@ describe('::config::', () => {
               clientSecret: 'clientSecret',
               apiUrl: 'host',
               authUrl: 'authUrl',
+              authentication: {
+                scheme: 'basic',
+                username: 'username',
+                password: 'password',
+              },
             },
           },
           adyen: {
@@ -198,6 +213,11 @@ describe('::config::', () => {
           clientSecret: 'clientSecret',
           apiUrl: 'host',
           authUrl: 'authUrl',
+          authentication: {
+            scheme: 'basic',
+            username: 'username',
+            password: 'password',
+          },
         },
       },
       adyen: {},
@@ -215,7 +235,7 @@ describe('::config::', () => {
     return import(`${module}?testName=${randomUUID()}`)
   }
 
-  it('when basicAuth is true but authentication object is not provided, it should throw error', async () => {
+  it('when authentication object is not provided, it should throw error', async () => {
     process.env.ADYEN_INTEGRATION_CONFIG = JSON.stringify({
       commercetools: {
         ctpProjectKey1: {
@@ -234,7 +254,6 @@ describe('::config::', () => {
         },
       },
       logLevel: 'DEBUG',
-      basicAuth: true,
     })
     try {
       const config = await reloadModule('../../../src/config/config.js')
@@ -244,6 +263,30 @@ describe('::config::', () => {
       expect(e.message).to.contain(
         'Authentication is not properly configured. Please update the configuration',
       )
+    }
+  })
+
+  it('when authentication object is not provided to the setup command, it should load the config', async () => {
+    process.env.ADYEN_INTEGRATION_CONFIG = JSON.stringify({
+      commercetools: {
+        ctpProjectKey1: { clientId: 'clientId', clientSecret: 'clientSecret' },
+      },
+      adyen: { adyenMerchantAccount1: { apiKey: 'apiKey' } },
+    })
+    const originalArgv = process.argv
+    process.argv = [
+      'node',
+      'run-func',
+      './src/setup.js',
+      'setupExtensionResources',
+    ]
+    try {
+      const config = await reloadModule('../../../src/config/config.js')
+      expect(
+        config.default.getCtpConfig('ctpProjectKey1').authentication,
+      ).to.equal(undefined)
+    } finally {
+      process.argv = originalArgv
     }
   })
 
@@ -327,6 +370,11 @@ describe('::config::', () => {
           ctpProjectKey1: {
             clientId: 'clientId',
             clientSecret: 'clientSecret',
+            authentication: {
+              scheme: 'basic',
+              username: 'username',
+              password: 'password',
+            },
           },
         },
         adyen: {
@@ -358,6 +406,11 @@ describe('::config::', () => {
           ctpProjectKey1: {
             clientId: 'clientId',
             clientSecret: 'clientSecret',
+            authentication: {
+              scheme: 'basic',
+              username: 'username',
+              password: 'password',
+            },
           },
         },
         adyen: {
@@ -468,6 +521,11 @@ describe('::config::', () => {
               clientSecret: 'clientSecret',
               apiUrl: 'host',
               authUrl: 'authUrl',
+              authentication: {
+                scheme: 'basic',
+                username: 'username',
+                password: 'password',
+              },
             },
           },
           adyen: {
@@ -496,6 +554,11 @@ describe('::config::', () => {
               clientSecret: 'clientSecret',
               apiUrl: 'host',
               authUrl: 'authUrl',
+              authentication: {
+                scheme: 'basic',
+                username: 'username',
+                password: 'password',
+              },
             },
           },
           adyen: {
@@ -598,6 +661,11 @@ describe('::config::', () => {
               clientSecret: 'clientSecret',
               apiUrl: 'host',
               authUrl: 'authUrl',
+              authentication: {
+                scheme: 'basic',
+                username: 'username',
+                password: 'password',
+              },
             },
           },
           adyen: {
@@ -626,6 +694,11 @@ describe('::config::', () => {
               clientSecret: 'clientSecret',
               apiUrl: 'host',
               authUrl: 'authUrl',
+              authentication: {
+                scheme: 'basic',
+                username: 'username',
+                password: 'password',
+              },
             },
           },
           adyen: {

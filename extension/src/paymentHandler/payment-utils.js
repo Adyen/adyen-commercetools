@@ -122,7 +122,15 @@ function createAddTransactionAction({
   }
 }
 
-function createAddTransactionActionByResponse(amount, currencyCode, response) {
+// The amount that Adyen authorised can differ from the planned amount, and the planned amount can be
+// changed after the payment was made, so the amount in the response takes precedence.
+function createAddTransactionActionByResponse(
+  plannedAmount,
+  plannedCurrencyCode,
+  response,
+) {
+  const amount = response.amount?.value ?? plannedAmount
+  const currencyCode = response.amount?.currency ?? plannedCurrencyCode
   switch (response.resultCode) {
     case 'Authorised':
       return createAddTransactionAction({
@@ -200,15 +208,19 @@ function getIdempotencyKey(transaction) {
   return idempotencyKey
 }
 
-function generateIdempotencyKey({ paymentObject, operation }) {
+function generateIdempotencyKey({ paymentObject, operation, requestData }) {
   const merchantProvidedKey = paymentObject?.custom?.fields?.idempotencyKey
-  if (merchantProvidedKey) {
+  // One payment can send several requests of an operation that provides requestData, so the
+  // merchant key alone would make Adyen return the first response again.
+  if (merchantProvidedKey && !requestData) {
     return merchantProvidedKey
   }
 
   const dataToHash = JSON.stringify({
     paymentId: paymentObject?.id,
     operation,
+    requestData,
+    merchantProvidedKey,
   })
 
   return crypto

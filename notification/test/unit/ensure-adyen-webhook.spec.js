@@ -98,6 +98,9 @@ describe('verify ensure-adyen-webhook', () => {
     // the webhook list is fetched once per webhook type
     mockListWebhooks([existingStandardWebhook])
     mockListWebhooks([existingStandardWebhook])
+    nock(`${MANAGEMENT_API_URL}/merchants/${adyenMerchantAccount0}`)
+      .patch('/webhooks/webhook-1')
+      .reply(200, { ...existingStandardWebhook, active: true })
 
     let createRequestBody
     nock(`${MANAGEMENT_API_URL}/merchants/${adyenMerchantAccount0}`)
@@ -138,6 +141,9 @@ describe('verify ensure-adyen-webhook', () => {
     }
     mockListWebhooks([existingStandardWebhook, existingPendingWebhook])
     mockListWebhooks([existingStandardWebhook, existingPendingWebhook])
+    nock(`${MANAGEMENT_API_URL}/merchants/${adyenMerchantAccount0}`)
+      .patch('/webhooks/webhook-1')
+      .reply(200, { ...existingStandardWebhook, active: true })
 
     let patchRequestBody
     const patchScope = nock(
@@ -184,6 +190,9 @@ describe('verify ensure-adyen-webhook', () => {
     mockListWebhooks([existingStandardWebhook, existingPendingWebhook])
     mockListWebhooks([existingStandardWebhook, existingPendingWebhook])
     nock(`${MANAGEMENT_API_URL}/merchants/${adyenMerchantAccount0}`)
+      .patch('/webhooks/webhook-1')
+      .reply(200, { ...existingStandardWebhook, active: true })
+    nock(`${MANAGEMENT_API_URL}/merchants/${adyenMerchantAccount0}`)
       .patch('/webhooks/pending-webhook-1')
       .reply(422, {
         status: 422,
@@ -215,6 +224,9 @@ describe('verify ensure-adyen-webhook', () => {
     mockListWebhooks([existingStandardWebhook])
     mockListWebhooks([existingStandardWebhook])
     nock(`${MANAGEMENT_API_URL}/merchants/${adyenMerchantAccount0}`)
+      .patch('/webhooks/webhook-1')
+      .reply(200, { ...existingStandardWebhook, active: true })
+    nock(`${MANAGEMENT_API_URL}/merchants/${adyenMerchantAccount0}`)
       .post('/webhooks')
       .reply(422, {
         status: 422,
@@ -235,6 +247,43 @@ describe('verify ensure-adyen-webhook', () => {
     )
     expect(thrownError.message).to.contain('HTTP 422')
     sinon.assert.neverCalledWithMatch(logSpy, /created with ID/)
+  })
+
+  it('when basic auth is enabled, the standard webhook credentials are re-synced', async () => {
+    adyenConfig0.enableBasicAuth = true
+    adyenConfig0.authentication = BASIC_AUTH
+    adyenConfig0.ctpProjectKey = CTP_PROJECT_KEY
+    const existingPendingWebhook = {
+      id: 'pending-webhook-1',
+      type: 'pending-notification',
+      url: PENDING_WEBHOOK_URL,
+      active: true,
+      hasPassword: true,
+    }
+    mockListWebhooks([existingStandardWebhook, existingPendingWebhook])
+    mockListWebhooks([existingStandardWebhook, existingPendingWebhook])
+
+    let standardPatchBody
+    const standardPatchScope = nock(
+      `${MANAGEMENT_API_URL}/merchants/${adyenMerchantAccount0}`,
+    )
+      .patch('/webhooks/webhook-1', (body) => {
+        standardPatchBody = body
+        return true
+      })
+      .reply(200, { ...existingStandardWebhook, active: true })
+    nock(`${MANAGEMENT_API_URL}/merchants/${adyenMerchantAccount0}`)
+      .patch('/webhooks/pending-webhook-1')
+      .reply(200, { ...existingPendingWebhook })
+
+    await ensureAdyenWebhooksForAllProjects()
+
+    expect(standardPatchScope.isDone()).to.be.true
+    expect(standardPatchBody).to.deep.equal({
+      active: true,
+      username: BASIC_AUTH.username,
+      password: BASIC_AUTH.password,
+    })
   })
 
   describe('buildGenericPendingWebhookUrl', () => {

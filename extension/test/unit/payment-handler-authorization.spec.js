@@ -19,9 +19,6 @@ describe('payment-handler-authorization::execute', () => {
   const adyenMerchantAccount = config.getAllAdyenMerchantAccounts()[0]
   const ctpProjectKey = config.getAllCtpProjectKeys()[0]
   const adyenCredentials = config.getAdyenConfig(adyenMerchantAccount)
-  const dummyModuleConfig = {
-    basicAuth: true,
-  }
   const dummyCtpConfig = {
     clientId: 'clientId',
     clientSecret: 'clientSecret',
@@ -86,7 +83,6 @@ describe('payment-handler-authorization::execute', () => {
       ctpPaymentClone.custom.fields.commercetoolsProjectKey = ctpProjectKey
 
       const sandbox = sinon.createSandbox()
-      sandbox.stub(config, 'getModuleConfig').returns(dummyModuleConfig)
       sandbox.stub(config, 'getCtpConfig').returns(dummyCtpConfig)
       const response = await handlePayment(
         ctpPaymentClone,
@@ -111,7 +107,6 @@ describe('payment-handler-authorization::execute', () => {
       ctpPaymentClone.custom.fields.commercetoolsProjectKey = ctpProjectKey
 
       const sandbox = sinon.createSandbox()
-      sandbox.stub(config, 'getModuleConfig').returns(dummyModuleConfig)
       sandbox.stub(config, 'getCtpConfig').returns(dummyCtpConfig)
       const response = await handlePayment(ctpPaymentClone)
 
@@ -137,7 +132,6 @@ describe('payment-handler-authorization::execute', () => {
       ctpPaymentClone.custom.fields.commercetoolsProjectKey = ctpProjectKey
 
       const sandbox = sinon.createSandbox()
-      sandbox.stub(config, 'getModuleConfig').returns(dummyModuleConfig)
       sandbox.stub(config, 'getCtpConfig').returns(dummyCtpConfig)
       const response = await handlePayment(ctpPaymentClone, 'Basic xxxyyyzzz')
 
@@ -163,7 +157,6 @@ describe('payment-handler-authorization::execute', () => {
       ctpPaymentClone.custom.fields.commercetoolsProjectKey = ctpProjectKey
 
       const sandbox = sinon.createSandbox()
-      sandbox.stub(config, 'getModuleConfig').returns(dummyModuleConfig)
 
       await handlePayment(ctpPaymentClone, 'Basic QWxhZGRpbjpvcGVuIHNlc2FtZQ==')
       sandbox.restore()
@@ -171,8 +164,47 @@ describe('payment-handler-authorization::execute', () => {
   )
 
   it(
-    'when endpoint authorization is disabled and unauthorized request is sent' +
-      'then it should call /sessions on Adyen',
+    'when no credentials are configured, ' +
+      'then a request without an authorization header is rejected and Adyen is not called',
+    async () => {
+      mockCtpEnpoints._mockCtpCartsEndpoint(ctpCart, ctpProjectKey)
+      const adyenCall = scope
+        .post('/sessions')
+        .reply(200, adyenGetSessionResponse)
+
+      const ctpPaymentClone = _.cloneDeep(ctpPayment)
+      ctpPaymentClone.custom.fields.createSessionRequest =
+        JSON.stringify(createSessionRequest)
+      ctpPaymentClone.custom.fields.adyenMerchantAccount = adyenMerchantAccount
+      ctpPaymentClone.custom.fields.commercetoolsProjectKey = ctpProjectKey
+
+      const sandbox = sinon.createSandbox()
+      sandbox
+        .stub(config, 'getCtpConfig')
+        .returns({ ...dummyCtpConfig, authentication: undefined })
+      try {
+        const missingHeader = await handlePayment(ctpPaymentClone)
+        const anyHeader = await handlePayment(
+          ctpPaymentClone,
+          'Basic xxxyyyzzz',
+        )
+
+        expect(missingHeader.errors[0].message).to.equal(
+          errorMessage.UNAUTHORIZED_REQUEST,
+        )
+        expect(anyHeader.errors[0].message).to.equal(
+          errorMessage.MISSING_CREDENTIAL,
+        )
+        expect(adyenCall.isDone()).to.equal(false)
+      } finally {
+        sandbox.restore()
+      }
+    },
+  )
+
+  it(
+    'when a request without an authorization header names a project key that is not configured, ' +
+      'then it is rejected',
     async () => {
       mockCtpEnpoints._mockCtpCartsEndpoint(ctpCart, ctpProjectKey)
       scope.post('/sessions').reply(200, adyenGetSessionResponse)
@@ -181,10 +213,26 @@ describe('payment-handler-authorization::execute', () => {
       ctpPaymentClone.custom.fields.createSessionRequest =
         JSON.stringify(createSessionRequest)
       ctpPaymentClone.custom.fields.adyenMerchantAccount = adyenMerchantAccount
-      ctpPaymentClone.custom.fields.commercetoolsProjectKey = ctpProjectKey
-      const response = await handlePayment(ctpPaymentClone, 'Basic xxxyyyzzz')
+      // the attacker supplies a project key that is not configured, to try to skip enforcement
+      ctpPaymentClone.custom.fields.commercetoolsProjectKey =
+        'bogus-unconfigured-project'
 
-      expect(response.actions).to.have.lengthOf.above(0)
+      const sandbox = sinon.createSandbox()
+      sandbox.stub(config, 'getAllCtpProjectKeys').returns([ctpProjectKey])
+      // the configured project has credentials; the bogus key is not configured and throws
+      sandbox.stub(config, 'getCtpConfig').callsFake((key) => {
+        if (key === ctpProjectKey) return dummyCtpConfig
+        throw new Error(
+          `Configuration is not provided. Please update the configuration. ctpProjectKey: [${key}]`,
+        )
+      })
+      const response = await handlePayment(ctpPaymentClone)
+
+      expect(response.errors).to.have.lengthOf(1)
+      expect(response.errors[0].message).to.equal(
+        errorMessage.UNAUTHORIZED_REQUEST,
+      )
+      sandbox.restore()
     },
   )
 })

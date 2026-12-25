@@ -27,7 +27,11 @@ To protect your server from unauthorized notifications, we strongly recommend th
 
 You can set up the webhooks and generate HMAC by running the command `npm run setup-resources` as below, the command requires the `ADYEN_INTEGRATION_CONFIG` to be set as an environment variable. For every project you want to generate HMAC key set the attribute `enableHmacSignature: true` and do not have the attribute `secretHmacKey`. The new HMAC key will be generated and the updated `ADYEN_INTEGRATION_CONFIG` will be printed to you. Use this updated `ADYEN_INTEGRATION_CONFIG` to replace the existing one in environment variable and run the notification module. Be aware that this command also sets up [the commercetools resources required for the notification module](./HowToRun.md#commercetools-project-requirements).
 
-(⚠️ When deploying in Connect, it is mandatory for the user to set the `enableHmacSignature` to false, as currently does not support it.)
+(⚠️ When deploying in Connect, HMAC is not supported, so set `enableHmacSignature` to false. Because the notification endpoint is then unprotected, enable basic authentication instead: set `enableBasicAuth` to true and provide the `authentication` credentials, so that standard notifications are still verified. The module does not start if both `enableHmacSignature` and `enableBasicAuth` are false.)
+
+> **Upgrade note:** If both `enableHmacSignature` and `enableBasicAuth` are false, enable at least one of them and run `npm run setup-resources` before you start the new version. If you already use basic authentication with HMAC disabled, run `npm run setup-resources` again when you upgrade. It adds the credentials to the existing standard webhook in Adyen. Without them, standard notifications are rejected with HTTP `401`.
+
+> **Live accounts:** `npm run setup-resources` configures webhooks only in the Adyen test environment. For a live account, enter the `authentication` username and password manually in the basic authentication settings of the standard webhook in your live Customer Area **before** you start the new version.
 
 ```bash
 export ADYEN_INTEGRATION_CONFIG=xxxx
@@ -36,7 +40,7 @@ npm run setup-resources
 
 If you want to do the setup manually, please follow the [instructions](https://docs.adyen.com/development-resources/webhooks#set-up-notifications-in-your-customer-area) described by Adyen to set up notifications in your live Customer Area.
 
-> Note: HMAC verification is enabled by default. You could use "enableHmacSignature: false" field in [ADYEN_CONFIG](./HowToRun.md#environment-variable) to disable the verification feature.
+> Note: HMAC verification is enabled by default. You could use "enableHmacSignature: false" field in [ADYEN_CONFIG](./HowToRun.md#environment-variable) to disable the verification feature. In this case, `enableBasicAuth` must be enabled.
 
 ### Fallback in case `metadata` is not available
 

@@ -9,7 +9,10 @@ import utils from '../../src/utils/commons.js'
 import { getLogger } from '../../src/utils/logger.js'
 import ctpClientMock from './ctp-client-mock.js'
 import ctp from '../../src/utils/ctp.js'
-import { buildMockErrorFromConcurrentModificationException } from '../test-utils.js'
+import {
+  buildMockErrorFromConcurrentModificationException,
+  createBasicAuthHeader,
+} from '../test-utils.js'
 import { UnauthorizedError } from '../../src/utils/error-utils.js'
 
 const { cloneDeep } = lodash
@@ -253,6 +256,7 @@ describe('notification controller', () => {
       const requestMock = {
         method: 'POST',
         url: '/',
+        headers: { authorization: createBasicAuthHeader('user', 'pass') },
       }
       const responseMock = {
         writeHead: () => {},
@@ -294,7 +298,15 @@ describe('notification controller', () => {
 
       const configGetAdyenConfigSpy = sandbox
         .stub(config, 'getAdyenConfig')
-        .callsFake(() => ({}))
+        .callsFake(() => ({
+          enableHmacSignature: false,
+          enableBasicAuth: true,
+          authentication: {
+            scheme: 'basic',
+            username: 'user',
+            password: 'pass',
+          },
+        }))
       config.getAdyenConfig = configGetAdyenConfigSpy
 
       // test:

@@ -45,13 +45,14 @@ function getAdyenConfig(adyenMerchantAccount) {
       )}`,
     )
 
-  let enableHmacSignature = adyenConfig.enableHmacSignature !== 'false'
-  if (adyenConfig.enableHmacSignature === false) enableHmacSignature = false
   return {
     secretHmacKey: adyenConfig.secretHmacKey,
     notificationBaseUrl:
       process.env.CONNECT_SERVICE_URL ?? adyenConfig.notificationBaseUrl,
-    enableHmacSignature,
+    enableHmacSignature: _getValueOfBooleanFlag(
+      adyenConfig.enableHmacSignature,
+      true,
+    ),
     apiKey: adyenConfig.apiKey,
     enableBasicAuth: _getValueOfBooleanFlag(adyenConfig.enableBasicAuth, false),
     ...(adyenConfig.ctpProjectKey
@@ -208,6 +209,14 @@ function loadAndValidateConfig() {
         `[${adyenMerchantAccount}]: Commercetools project is not properly configured. ` +
           `Please update the configuration. Error: [${ctpProjectKeyErrorMessage}]`,
       )
+
+    const { enableHmacSignature, enableBasicAuth } =
+      getAdyenConfig(adyenMerchantAccount)
+    if (!enableHmacSignature && !enableBasicAuth)
+      throw new Error(
+        `[${adyenMerchantAccount}]: Notifications can not be verified, because both "enableHmacSignature" ` +
+          'and "enableBasicAuth" are disabled. Please enable at least one of them.',
+      )
   }
 
   const argv = process.argv[3]
@@ -221,13 +230,13 @@ function loadAndValidateConfig() {
     config.adyen,
   )) {
     if (
-      adyenConfig.enableHmacSignature !== 'false' &&
+      getAdyenConfig(adyenMerchantAccount).enableHmacSignature &&
       isEmpty(adyenConfig.secretHmacKey)
     )
       throw new Error(
         `[${adyenMerchantAccount}]: The "secretHmacKey" config variable is missing to be able to verify ` +
           `notifications, please generate a secret HMAC key in Adyen Customer Area ` +
-          `or set "enableHmacSignature=false" to disable the verification feature.`,
+          `or set "enableHmacSignature=false" and enable basic authentication instead.`,
       )
   }
 }

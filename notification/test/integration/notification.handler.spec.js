@@ -24,6 +24,21 @@ describe('notification module', () => {
     notificationURL = getNotificationURL()
   })
 
+  // With HMAC disabled the notification module verifies the credentials that Adyen would send
+  function createRequestHeaders(merchantAccount) {
+    const { enableBasicAuth, authentication } =
+      config.getAdyenConfig(merchantAccount)
+    return {
+      'Content-Type': 'application/json',
+      ...(enableBasicAuth && {
+        Authorization: createBasicAuthHeader(
+          authentication.username,
+          authentication.password,
+        ),
+      }),
+    }
+  }
+
   it(
     'should update the pending authorization transaction state to success state ' +
       'when receives a successful AUTHORIZATION notification',
@@ -54,7 +69,7 @@ describe('notification module', () => {
       const response = await fetch(notificationURL, {
         method: 'post',
         body: JSON.stringify(notificationPayload),
-        headers: { 'Content-Type': 'application/json' },
+        headers: createRequestHeaders(adyenMerchantAccount),
       })
       const { status } = response
       const responseBody = await response.json()
@@ -137,7 +152,7 @@ describe('notification module', () => {
     const response = await fetch(notificationURL, {
       method: 'post',
       body: JSON.stringify(notificationPayload),
-      headers: { 'Content-Type': 'application/json' },
+      headers: createRequestHeaders(adyenMerchantAccount),
     })
     const { status } = response
     const responseBody = await response.json()
@@ -196,7 +211,7 @@ describe('notification module', () => {
       const response = await fetch(notificationURL, {
         method: 'post',
         body: JSON.stringify(notificationPayload),
-        headers: { 'Content-Type': 'application/json' },
+        headers: createRequestHeaders(adyenMerchantAccount),
       })
       const { status } = response
       const responseBody = await response.json()
@@ -250,7 +265,7 @@ describe('notification module', () => {
     const response = await fetch(notificationURL, {
       method: 'post',
       body: JSON.stringify(notificationPayload),
-      headers: { 'Content-Type': 'application/json' },
+      headers: createRequestHeaders(adyenMerchantAccount),
     })
     const { status } = response
     const responseBody = await response.json()
@@ -341,7 +356,7 @@ describe('notification module', () => {
       const response = await fetch(notificationURL, {
         method: 'post',
         body: JSON.stringify(notificationPayload),
-        headers: { 'Content-Type': 'application/json' },
+        headers: createRequestHeaders(adyenMerchantAccount),
       })
       const { status } = response
       const responseBody = await response.json()
@@ -472,17 +487,17 @@ describe('notification module', () => {
         fetch(notificationURL, {
           method: 'post',
           body: JSON.stringify(notificationPayload1),
-          headers: { 'Content-Type': 'application/json' },
+          headers: createRequestHeaders(adyenMerchantAccount),
         }),
         fetch(notificationURL, {
           method: 'post',
           body: JSON.stringify(notificationPayload2),
-          headers: { 'Content-Type': 'application/json' },
+          headers: createRequestHeaders(adyenMerchantAccount),
         }),
         fetch(notificationURL, {
           method: 'post',
           body: JSON.stringify(notificationPayload3),
-          headers: { 'Content-Type': 'application/json' },
+          headers: createRequestHeaders(adyenMerchantAccount),
         }),
       ])
 
@@ -585,7 +600,7 @@ describe('notification module', () => {
       const response = await fetch(notificationURL, {
         method: 'post',
         body: JSON.stringify(notificationPayload),
-        headers: { 'Content-Type': 'application/json' },
+        headers: createRequestHeaders(adyenMerchantAccount),
       })
       const { status } = response
       const responseBody = await response.json()
@@ -651,7 +666,7 @@ describe('notification module', () => {
     const response = await fetch(notificationURL, {
       method: 'post',
       body: JSON.stringify(notificationPayload),
-      headers: { 'Content-Type': 'application/json' },
+      headers: createRequestHeaders(adyenMerchantAccount),
     })
     const { status } = response
     const responseBody = await response.json()
@@ -700,7 +715,7 @@ describe('notification module', () => {
       {
         method: 'post',
         body: JSON.stringify(notificationPayload),
-        headers: { 'Content-Type': 'application/json' },
+        headers: createRequestHeaders(adyenMerchantAccount),
       },
     )
 

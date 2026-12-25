@@ -36,19 +36,7 @@ async function processNotification({
       )
       return
     }
-    const errorMessage = validateBasicAuthentication(
-      notification,
-      authorizationHeader,
-    )
-    if (errorMessage) {
-      ctpLogger.error(
-        { notification: utils.getNotificationForTracking(notification) },
-        `Basic authentication failed. Reason: "${errorMessage}"`,
-      )
-      // Throwing (instead of returning) aborts processing of the whole request,
-      // the caller responds with HTTP 401 so that none of the notification items is accepted.
-      throw new UnauthorizedError(errorMessage)
-    }
+    _enforceBasicAuth(notification, authorizationHeader, ctpLogger)
   } else if (enableHmacSignature) {
     const errorMessage = validateHmacSignature(notification)
     if (errorMessage) {
@@ -58,6 +46,18 @@ async function processNotification({
       )
       return
     }
+  } else {
+    // HMAC is disabled, so basic authentication is the only way to verify the sender.
+    if (!enableBasicAuth) {
+      const errorMessage =
+        'Notification can not be verified, because both HMAC signature and basic authentication are disabled.'
+      ctpLogger.error(
+        { notification: utils.getNotificationForTracking(notification) },
+        errorMessage,
+      )
+      throw new UnauthorizedError(errorMessage)
+    }
+    _enforceBasicAuth(notification, authorizationHeader, ctpLogger)
   }
 
   const merchantReference = _.get(
@@ -144,6 +144,24 @@ async function processNotification({
   }
 
   return handleWebhook()
+}
+
+// Validates basic authentication and, on failure, logs and throws an UnauthorizedError.
+// Throwing (instead of returning) aborts processing of the whole request, so the caller
+// responds with HTTP 401 and none of the notification items is accepted. Used for both
+// generic pending webhooks and standard notifications when HMAC is disabled.
+function _enforceBasicAuth(notification, authorizationHeader, ctpLogger) {
+  const errorMessage = validateBasicAuthentication(
+    notification,
+    authorizationHeader,
+  )
+  if (errorMessage) {
+    ctpLogger.error(
+      { notification: utils.getNotificationForTracking(notification) },
+      `Basic authentication failed. Reason: "${errorMessage}"`,
+    )
+    throw new UnauthorizedError(errorMessage)
+  }
 }
 
 function throwError(merchantReference) {
