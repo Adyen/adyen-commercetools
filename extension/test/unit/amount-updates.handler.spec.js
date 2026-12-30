@@ -123,4 +123,36 @@ describe('amount-updates.handler::execute::', () => {
       })
     },
   )
+
+  it('uses a separate idempotency key for each amount update', async () => {
+    const getIdempotencyKey = async (value, merchantKey) => {
+      scope.post('/amountUpdates').reply(200, amountUpdatesResponse)
+      const paymentObject = cloneDeep(authorisedPayment)
+      paymentObject.custom.fields.amountUpdatesRequest = JSON.stringify({
+        ...amountUpdatesRequestDraft,
+        amount: { currency: 'EUR', value },
+      })
+      paymentObject.custom.fields.idempotencyKey = merchantKey
+      const { actions } = await amountUpdatesHandler.execute(paymentObject)
+      const { fields } = actions.find(
+        (a) => a.action === 'addInterfaceInteraction',
+      )
+      return JSON.parse(fields.request).headers['Idempotency-Key']
+    }
+
+    const keys = [
+      await getIdempotencyKey(1500),
+      await getIdempotencyKey(2000),
+      await getIdempotencyKey(1500),
+      await getIdempotencyKey(1500, 'merchant-key'),
+      await getIdempotencyKey(2000, 'merchant-key'),
+      await getIdempotencyKey(1500, 'merchant-key'),
+    ]
+
+    expect(keys[0]).to.be.a('string')
+    expect(keys[0]).to.not.equal(keys[1])
+    expect(keys[0]).to.equal(keys[2])
+    expect(keys[3]).to.not.equal(keys[4])
+    expect(keys[3]).to.equal(keys[5])
+  })
 })
