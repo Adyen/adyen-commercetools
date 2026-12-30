@@ -34,6 +34,7 @@ async function execute(paymentObject) {
   const idempotencyKey = generateIdempotencyKey({
     paymentObject,
     operation: 'amountUpdate',
+    requestData: amountUpdatesRequestObj,
   })
   const { request, response } = await updateAmount(
     adyenMerchantAccount,
