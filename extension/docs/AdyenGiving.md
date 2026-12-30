@@ -104,3 +104,5 @@ The component provides the necessary data in `state.data`. Forward this data to 
   "shopperInteraction": "ContAuth"
 }
 ```
+
+To send a donation again after an error, you need to remove the custom field `donationResponse` from the payment when setting the `donationRequest`.

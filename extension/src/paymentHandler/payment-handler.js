@@ -158,7 +158,8 @@ function _isCancelPayment(paymentObject) {
 function _isDonationPayment(paymentObject) {
   return (
     getAuthorizationTransactionSuccess(paymentObject) &&
-    paymentObject?.custom?.fields?.donationRequest
+    paymentObject?.custom?.fields?.donationRequest &&
+    !paymentObject.custom.fields.donationResponse
   )
 }
 
