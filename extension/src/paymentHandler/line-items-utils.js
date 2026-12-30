@@ -65,7 +65,9 @@ function _createAdyenLineItemFromLineItem(ctpLineItem, locales) {
     taxAmount: parseFloat(
       (ctpLineItem.taxedPrice.totalTax.centAmount / quantity).toFixed(0),
     ),
-    taxPercentage: ctpLineItem.taxRate.amount * ADYEN_PERCENTAGE_MINOR_UNIT,
+    taxPercentage: Math.round(
+      ctpLineItem.taxRate.amount * ADYEN_PERCENTAGE_MINOR_UNIT,
+    ),
   }
 }
 
@@ -88,7 +90,9 @@ function _createAdyenLineItemFromCustomLineItem(ctpLineItem, locales) {
     taxAmount: parseFloat(
       (ctpLineItem.taxedPrice.totalTax.centAmount / quantity).toFixed(0),
     ),
-    taxPercentage: ctpLineItem.taxRate.amount * ADYEN_PERCENTAGE_MINOR_UNIT,
+    taxPercentage: Math.round(
+      ctpLineItem.taxRate.amount * ADYEN_PERCENTAGE_MINOR_UNIT,
+    ),
   }
 }
 
@@ -102,7 +106,9 @@ function _createShippingInfoAdyenLineItem(shippingInfo, locales) {
     amountExcludingTax: shippingInfo.taxedPrice.totalNet.centAmount,
     amountIncludingTax: shippingInfo.taxedPrice.totalGross.centAmount,
     taxAmount: shippingInfo.taxedPrice.totalTax.centAmount,
-    taxPercentage: shippingInfo.taxRate.amount * ADYEN_PERCENTAGE_MINOR_UNIT,
+    taxPercentage: Math.round(
+      shippingInfo.taxRate.amount * ADYEN_PERCENTAGE_MINOR_UNIT,
+    ),
   }
 }
 

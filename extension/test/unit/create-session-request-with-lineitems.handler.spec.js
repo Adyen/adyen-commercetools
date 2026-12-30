@@ -125,6 +125,49 @@ describe('create-session-request-with-lineitems::execute', () => {
     },
   )
 
+  ;[
+    { taxRateAmount: 0.07, expectedTaxPercentage: 700 },
+    { taxRateAmount: 0.19, expectedTaxPercentage: 1900 },
+  ].forEach(({ taxRateAmount, expectedTaxPercentage }) => {
+    it(
+      `when tax rate is ${taxRateAmount}, ` +
+        `then taxPercentage of all lineItems should be ${expectedTaxPercentage}`,
+      async () => {
+        const clonedCtpCart = _.cloneDeep(ctpCart)
+        clonedCtpCart.lineItems[0].taxRate.amount = taxRateAmount
+        clonedCtpCart.customLineItems[0].taxRate.amount = taxRateAmount
+        clonedCtpCart.shippingInfo.taxRate.amount = taxRateAmount
+        mockCtpEnpoints._mockCtpCartsEndpoint(
+          clonedCtpCart,
+          commercetoolsProjectKey,
+        )
+        scope.post('/sessions').reply(200, createSessionSuccessResponse)
+
+        const ctpPaymentClone = _.cloneDeep(ctpPayment)
+        ctpPaymentClone.custom.fields.createSessionRequest = JSON.stringify({
+          reference: 'YOUR_REFERENCE',
+        })
+        ctpPaymentClone.custom.fields.adyenMerchantAccount =
+          adyenMerchantAccount
+        ctpPaymentClone.custom.fields.commercetoolsProjectKey =
+          commercetoolsProjectKey
+
+        const response =
+          await createSessionRequestPaymentHandler.execute(ctpPaymentClone)
+        const createSessionRequestInteraction = JSON.parse(
+          response.actions.find((a) => a.action === 'addInterfaceInteraction')
+            .fields.request,
+        )
+        const { lineItems } = JSON.parse(createSessionRequestInteraction.body)
+        expect(lineItems.map((item) => item.taxPercentage)).to.deep.equal([
+          expectedTaxPercentage,
+          expectedTaxPercentage,
+          expectedTaxPercentage,
+        ])
+      },
+    )
+  })
+
   it(
     'when createSessionRequest does contain lineItems, ' +
       'then it should not add lineItems',
