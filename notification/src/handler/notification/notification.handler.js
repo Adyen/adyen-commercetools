@@ -224,7 +224,7 @@ async function updatePaymentWithRepeater(
         const errMsg =
           `Unexpected error on payment update with ID: ${currentPayment.id}.` +
           `Failed actions: ${JSON.stringify(updateActionsToLog)}`
-        throw new VError(err, errMsg)
+        throw new VError(err, '%s', errMsg)
       }
 
       retryCount += 1
@@ -236,6 +236,7 @@ async function updatePaymentWithRepeater(
           ` currentVersion: "${err.body.errors[0].currentVersion}".`
         throw new VError(
           err,
+          '%s',
           `${retryMessage} Won't retry again` +
             ` because of a reached limit ${maxRetry}` +
             ` max retries. Failed actions: ${JSON.stringify(
@@ -668,7 +669,7 @@ async function getPaymentByMerchantOrPSPReference(
     const errMsg =
       `Failed to fetch a payment with merchantReference ${merchantReference} and pspReference ${pspReference}. ` +
       `Error: ${JSON.stringify(serializeError(err))}`
-    throw new VError(err, errMsg)
+    throw new VError(err, '%s', errMsg)
   }
 }
 

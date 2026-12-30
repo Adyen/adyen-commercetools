@@ -321,6 +321,65 @@ describe('notification controller', () => {
       expect(responseEndSpy.firstCall.firstArg).to.equal(undefined)
     },
   )
+
+  for (const { ctpStatusCode, expectedStatusCode } of [
+    { ctpStatusCode: 500, expectedStatusCode: 500 },
+    { ctpStatusCode: 400, expectedStatusCode: 200 },
+  ]) {
+    it(`when payment lookup fails with ${ctpStatusCode}, it should return HTTP ${expectedStatusCode}`, async () => {
+      // prepare:
+      const requestMock = {
+        method: 'POST',
+        url: '/',
+        headers: { authorization: createBasicAuthHeader('user', 'pass') },
+      }
+      const responseMock = {
+        writeHead: () => {},
+        end: () => {},
+      }
+      const responseWriteHeadSpy = sandbox.spy(responseMock, 'writeHead')
+      const notificationJson = cloneDeep(mockNotificationJson)
+      notificationJson.notificationItems[0].NotificationRequestItem.additionalData =
+        { 'metadata.ctProjectKey': 'testKey' }
+      utils.collectRequestData = () => JSON.stringify(notificationJson)
+
+      const ctpError = new Error('commercetools error')
+      ctpError.statusCode = ctpStatusCode
+      ctpError.originalRequest = {
+        uri: '/project/payments?where=key%20in%20(%22key1%22%2C%22key2%22)',
+      }
+      const ctpClient = ctpClientMock.get(ctpConfig)
+      sandbox.stub(ctpClient, 'fetchByKeys').rejects(ctpError)
+      ctp.get = () => ctpClient
+
+      sandbox.stub(config, 'getCtpConfig').callsFake(() => ({}))
+      sandbox.stub(config, 'getAdyenConfig').callsFake(() => ({
+        enableHmacSignature: false,
+        enableBasicAuth: true,
+        authentication: {
+          scheme: 'basic',
+          username: 'user',
+          password: 'pass',
+        },
+      }))
+
+      const loggerMock = {
+        error: sinon.spy(),
+        debug: sinon.spy(),
+        child: logger.child.bind(logger),
+      }
+
+      // test:
+      await handleNotification(requestMock, responseMock, loggerMock)
+
+      // expect:
+      expect(responseWriteHeadSpy.firstCall.firstArg).to.equal(
+        expectedStatusCode,
+      )
+      expect(loggerMock.error.firstCall.args[0].cause).to.equal(ctpError)
+    })
+  }
+
   it('when basic auth of a generic pending webhook fails, it should return 401 and not "accepted"', async () => {
     // prepare:
     const requestMock = {

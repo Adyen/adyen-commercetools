@@ -1375,6 +1375,72 @@ describe('notification module', () => {
       'Failed to fetch a payment with merchantReference',
     )
   })
+  describe('commercetools error when the wrapped message contains a percent sign', () => {
+    it('given that the payment lookup fails, it should keep the commercetools error as cause', async () => {
+      const ctpError = buildCtpError(500)
+      const ctpClient = ctpClientMock.get(ctpConfig)
+      sandbox.stub(ctpClient, 'fetchByKeys').rejects(ctpError)
+
+      const error = await processRefundNotification(ctpClient)
+
+      expect(error).to.be.instanceOf(VError)
+      expect(error.cause()).to.equal(ctpError)
+      expect(error.message).to.include(ctpError.originalRequest.uri)
+    })
+
+    for (const statusCode of [500, 409]) {
+      it(`when payment update fails with ${statusCode}, it should keep the CTP error as cause`, async () => {
+        const ctpError = buildCtpError(statusCode)
+        const payment = cloneDeep(paymentMock)
+        const ctpClient = ctpClientMock.get(ctpConfig)
+        sandbox
+          .stub(ctpClient, 'fetchByKeys')
+          .resolves({ body: { results: [payment] } })
+        sandbox.stub(ctpClient, 'fetchById').resolves({ body: payment })
+        sandbox.stub(ctpClient, 'update').rejects(ctpError)
+        // the whole notification is part of the message
+        sandbox
+          .stub(config, 'getModuleConfig')
+          .returns({ removeSensitiveData: false })
+
+        const error = await processRefundNotification(ctpClient)
+
+        expect(error).to.be.instanceOf(VError)
+        expect(error.cause()).to.equal(ctpError)
+        expect(error.message).to.include('20% off')
+      })
+    }
+
+    function buildCtpError(statusCode) {
+      const error = new Error('commercetools error')
+      error.statusCode = statusCode
+      error.originalRequest = {
+        uri: '/project/payments?where=key%20in%20(%22key1%22%2C%22key2%22)',
+      }
+      error.body = { errors: [{ currentVersion: 2 }] }
+      return error
+    }
+
+    async function processRefundNotification(ctpClient) {
+      ctp.get = () => ctpClient
+      const refundNotification = cloneDeep(notificationsMock[0])
+      refundNotification.NotificationRequestItem.eventCode = 'REFUND'
+      refundNotification.NotificationRequestItem.additionalData.shopperStatement =
+        '20% off'
+      try {
+        await notificationHandler.processNotification({
+          notification: refundNotification,
+          ...AUTHENTICATED_REQUEST,
+          ctpProjectConfig: config,
+          logger: getLogger(),
+        })
+      } catch (e) {
+        return e
+      }
+      return undefined
+    }
+  })
+
   describe('generic pending webhook (eventCode PENDING)', () => {
     const BASIC_AUTH = {
       scheme: 'basic',
