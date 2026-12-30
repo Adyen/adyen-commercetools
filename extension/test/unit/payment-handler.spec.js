@@ -84,6 +84,99 @@ describe('payment-handler::execute', () => {
     )
   })
 
+  describe('donation', () => {
+    const donationRequest = JSON.stringify({ reference: 'testDonation' })
+    const amount = { currencyCode: 'EUR', centAmount: 1000 }
+    const donationResponses = {
+      completed: { id: 'testId', status: 'completed' },
+      failed: { status: 422, errorCode: '14_030' },
+    }
+    const { apiBaseUrl } = config.getAdyenConfig(adyenMerchantAccount)
+    let ctpPaymentClone
+    let donationCall
+
+    beforeEach(() => {
+      ctpPaymentClone = _.cloneDeep(ctpPayment)
+      ctpPaymentClone.amountPlanned = amount
+      ctpPaymentClone.custom.fields = {
+        adyenMerchantAccount,
+        commercetoolsProjectKey: ctpProjectKey,
+        donationRequest,
+      }
+      ctpPaymentClone.transactions = [
+        {
+          id: 'authorization',
+          type: 'Authorization',
+          state: 'Success',
+          interactionId: 'testPSP',
+          amount,
+        },
+      ]
+      donationCall = nock(apiBaseUrl)
+        .post('/donations')
+        .reply(200, donationResponses.completed)
+    })
+
+    Object.entries(donationResponses).forEach(([status, donationResponse]) => {
+      it(`when donation is ${status} and a charge is initial, then it should only capture the payment`, async () => {
+        const captureCall = nock(apiBaseUrl)
+          .post('/payments/testPSP/captures')
+          .reply(201, { status: 'received', pspReference: 'capturePSP' })
+        ctpPaymentClone.custom.fields.donationResponse =
+          JSON.stringify(donationResponse)
+        ctpPaymentClone.transactions.push({
+          id: 'charge',
+          type: 'Charge',
+          state: 'Initial',
+          amount,
+        })
+
+        const response = await paymentHandler.handlePayment(
+          ctpPaymentClone,
+          authToken,
+        )
+
+        expect(captureCall.isDone()).to.equal(true)
+        expect(donationCall.isDone()).to.equal(false)
+        expect(response.actions).to.deep.include({
+          action: 'changeTransactionState',
+          transactionId: 'charge',
+          state: 'Pending',
+        })
+      })
+    })
+
+    it('when donationResponse is set, then it should not send the donation again', async () => {
+      ctpPaymentClone.custom.fields.donationResponse = JSON.stringify(
+        donationResponses.completed,
+      )
+
+      const response = await paymentHandler.handlePayment(
+        ctpPaymentClone,
+        authToken,
+      )
+
+      expect(donationCall.isDone()).to.equal(false)
+      expect(response.actions).to.deep.equal([])
+    })
+
+    it('when donationResponse is not set, then it should send the donation', async () => {
+      const response = await paymentHandler.handlePayment(
+        ctpPaymentClone,
+        authToken,
+      )
+
+      expect(response.actions).to.deep.equal([
+        {
+          action: 'setCustomField',
+          name: 'donationResponse',
+          value: JSON.stringify(donationResponses.completed),
+        },
+      ])
+      expect(donationCall.isDone()).to.equal(true)
+    })
+  })
+
   describe('amountPlanned', () => {
     it(
       'is different than the amount in create session request custom field and interface interaction is empty, ' +
